@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Свет Рождества — Рождественский Адвент-Календарь</title>
+    <!-- Подключение Tailwind CSS для адаптивной сетки и типографики -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Подключение шрифтов Cormorant Garamond и Nunito -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Основные цветовые переменные в тёплой хвойно-кремово-золотой палитре */
+        :root {
+            --pine-dark: #0e241b;
+            --pine-mid: #163729;
+            --cream-bg: #faf5ea;
+            --cream-card: #fffdf8;
+            --gold-warm: #d4a349;
+            --gold-bright: #f3d288;
+            --ink-dark: #1d2b24;
+            --ink-muted: #55685f;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at 50% 0%, #1d4434 0%, #0f261d 55%, #081510 100%);
+            color: var(--ink-dark);
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-serif-warm {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+        }
+
+        /* Холст мягкого падающего снежка */
+        #snowCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        /* Холст праздничного салюта из звёздочек */
+        #sparkleCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 45;
+        }
+
+        /* Анимация живого мерцания пламени свечи */
+        @keyframes candleFlicker {
+            0%, 100% {
+                transform: scale(1) rotate(-1deg);
+                filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.85)) drop-shadow(0 0 18px rgba(245, 158, 11, 0.55));
+            }
+            35% {
+                transform: scale(1.06, 0.96) rotate(1.5deg);
+                filter: drop-shadow(0 0 11px rgba(253, 224, 71, 0.95)) drop-shadow(0 0 24px rgba(245, 158, 11, 0.7));
+            }
+            70% {
+                transform: scale(0.97, 1.04) rotate(-1.5deg);
+                filter: drop-shadow(0 0 7px rgba(251, 191, 36, 0.8)) drop-shadow(0 0 16px rgba(217, 119, 6, 0.5));
+            }
+        }
+
+        .flame-active {
+            transform-origin: center bottom;
+            animation: candleFlicker 2.4s ease-in-out infinite;
+        }
+
+        /* Карточка зажжённой свечи */
+        .candle-card-lit {
+            background: linear-gradient(180deg, #fffdf7 0%, #fef5dc 100%);
+            border-color: #d4a349 !important;
+            box-shadow: 0 10px 28px -6px rgba(212, 163, 73, 0.35), 0 0 0 1px rgba(212, 163, 73, 0.25);
+        }
+
+        /* Элементы сетки дней и свечей */
+        .day-tile {
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        .day-tile:hover {
+            transform: translateY(-2px);
+        }
+
+        .day-tile-active {
+            border-color: #d4a349 !important;
+            box-shadow: 0 0 0 3px rgba(212, 163, 73, 0.35), 0 8px 18px rgba(0, 0, 0, 0.22);
+            transform: translateY(-2px);
+        }
+
+        .day-tile-done {
+            background: linear-gradient(135deg, #f9e7b8 0%, #edd082 100%) !important;
+            border-color: #c79434 !important;
+            color: #2b2109 !important;
+        }
+
+        /* Модальные окна */
+        .modal-backdrop {
+            backdrop-filter: blur(7px);
+            background-color: rgba(7, 18, 13, 0.72);
+        }
+
+        @keyframes gentlePop {
+            0% { opacity: 0; transform: scale(0.95) translateY(10px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal-panel {
+            animation: gentlePop 0.28s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="relative selection:bg-amber-200 selection:text-emerald-950">
+
+    <!-- Мягкий снежок -->
+    <canvas id="snowCanvas"></canvas>
+    <!-- Салют из звёздочек при выполнении задания -->
+    <canvas id="sparkleCanvas"></canvas>
+
+    <!-- Верхняя декоративная подсветка фона -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-[780px] h-[340px] bg-amber-300/10 rounded-full blur-[120px]"></div>
+        <div class="absolute bottom-0 left-0 w-[420px] h-[280px] bg-emerald-400/10 rounded-full blur-[120px]"></div>
+    </div>
+
+    <!-- Основной контейнер -->
+    <div class="relative z-20 max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-16">
+
+        <!-- Верхняя панель: счётчик дней до Рождества, переключатель звука и кнопка «Для родителей / ведущих» -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-amber-200/25 text-amber-100 text-xs sm:text-sm font-semibold backdrop-blur-sm">
+                    <span>🕯️</span>
+                    <span id="christmasCountdownText">До Рождества (25 декабря): ожидание</span>
+                </div>
+
+                <button id="toggleSoundBtn" type="button" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 active:scale-95 text-amber-100 border border-amber-200/25 text-xs sm:text-sm font-semibold backdrop-blur-sm transition flex items-center gap-1.5" title="Включить или выключить колокольный перезвон">
+                    <span id="soundIcon">🔔</span>
+                    <span id="soundLabel">Звук вкл.</span>
+                </button>
+            </div>
+
+            <button id="openLeadersBtn" type="button" class="px-4 py-2 rounded-full bg-[#faf5ea] hover:bg-amber-50 active:scale-95 text-[#163729] text-xs sm:text-sm font-bold shadow-md transition flex items-center gap-2 border border-amber-300/60">
+                <span>📖</span>
+                <span>Для родителей / ведущих</span>
+            </button>
+        </div>
+
+        <!-- Чистый заголовок без длинного абзаца-описания -->
+        <header class="text-center max-w-2xl mx-auto mb-8">
+            <div class="text-amber-200/90 text-xs sm:text-sm uppercase tracking-[0.22em] font-bold mb-2">
+                1–25 декабря • Путь ожидания и света
+            </div>
+            <h1 class="font-serif-warm text-4xl sm:text-6xl font-bold text-[#faf5ea] tracking-wide leading-tight drop-shadow">
+                Свет Рождества
+            </h1>
+        </header>
+
+        <!-- Полоса прогресса по дням и счётчик зажжённых свечей -->
+        <section class="bg-[#faf5ea] rounded-3xl p-4 sm:p-6 shadow-xl border border-amber-200/80 mb-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                <div>
+                    <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-[#163729] mb-1.5">
+                        <span>Пройдено дней адвента</span>
+                        <span><span id="completedDaysCount">0</span> из 25 (<span id="completedDaysPercent">0%</span>)</span>
+                    </div>
+                    <div class="w-full h-3 bg-emerald-950/10 rounded-full overflow-hidden">
+                        <div id="daysProgressBar" class="h-full bg-gradient-to-r from-emerald-700 via-amber-500 to-amber-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3">
+                    <div class="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-300/60 text-xs sm:text-sm font-bold text-[#4a3509] flex items-center gap-2">
+                        <span>🕯️</span>
+                        <span>Зажжено свечей: <span id="litCandlesCount">0</span> из 5</span>
+                    </div>
+                    <button id="lightNextCandleBtn" type="button" class="px-3.5 py-2 rounded-2xl bg-[#163729] hover:bg-[#1e4937] active:scale-95 text-[#faf5ea] text-xs sm:text-sm font-bold transition shadow-sm">
+                        Зажечь свечу
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ПЯТЬ ИНТЕРАКТИВНЫХ СВЕЧЕЙ РОЖДЕСТВЕНСКОГО ВЕНКА            -->
+        <!-- ========================================================= -->
+        <section aria-labelledby="candlesHeading" class="mb-9">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
+                <div>
+                    <p class="text-amber-200/80 text-xs uppercase tracking-[0.18em] font-bold">Рождественский венок</p>
+                    <h2 id="candlesHeading" class="font-serif-warm text-2xl sm:text-3xl font-bold text-[#faf5ea]">
+                        Четыре свечи ожидания и пятая — Рождественская
+                    </h2>
+                </div>
+                <p class="text-emerald-100/75 text-xs sm:text-sm">
+                    Нажмите на свечу, чтобы зажечь её и прочесть слово
+                </p>
+            </div>
+
+            <!-- Сетка из 5 свечей: 1-я, 2-я, в центре 5-я Рождественская, 3-я и 4-я -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 items-stretch">
+                <div id="candlesGrid" class="contents"></div>
+            </div>
+
+            <!-- Карточка выбранной свечи -->
+            <div id="selectedCandleBanner" class="mt-4 bg-[#fffdf8] border border-amber-300/80 rounded-3xl p-4 sm:p-6 shadow-lg">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="candleBannerTag" class="px-3 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-[#634308] border border-amber-300/70">
+                                1-я свеча ожидания
+                            </span>
+                            <h3 id="candleBannerTitle" class="font-serif-warm text-2xl font-bold text-[#143326]">
+                                Свеча пророчества
+                            </h3>
+                        </div>
+                        <p id="candleBannerMeaning" class="text-sm sm:text-base text-[#374a41] leading-relaxed">
+                            Значение свечи...
+                        </p>
+                        <p id="candleBannerVerse" class="font-serif-warm italic text-base sm:text-lg text-[#163729] bg-amber-50/80 border-l-4 border-amber-500 px-3.5 py-2 rounded-r-xl">
+                            Стих из Библии...
+                        </p>
+                    </div>
+
+                    <div class="flex sm:flex-row md:flex-col gap-2 shrink-0">
+                        <button id="toggleBannerCandleBtn" type="button" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white font-bold text-xs sm:text-sm shadow transition active:scale-95">
+                            Зажечь эту свечу 🕯️
+                        </button>
+                        <button id="jumpToCandleDayBtn" type="button" class="px-4 py-2.5 rounded-2xl bg-emerald-900/10 hover:bg-emerald-900/15 text-[#163729] font-bold text-xs sm:text-sm transition">
+                            Открыть день свечи →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- АКТИВНАЯ КАРТОЧКА ДНЯ (1–25 ДЕКАБРЯ) И СЕТКА ДНЕЙ          -->
+        <!-- ========================================================= -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Левая колонка (7/12): Активная карточка дня -->
+            <div class="lg:col-span-7 bg-[#fffdf8] rounded-3xl p-5 sm:p-7 shadow-2xl border border-amber-200/90">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-emerald-950/10">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span id="cardDayBadge" class="inline-flex items-center justify-center px-3.5 py-1 rounded-full bg-[#163729] text-[#faf5ea] text-xs sm:text-sm font-extrabold">
+                            1 декабря
+                        </span>
+                        <span id="cardCandlePill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-[#634308] border border-amber-300/70 text-xs font-bold">
+                            🕯️ Свеча пророчества
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <button id="prevDayBtn" type="button" class="w-9 h-9 rounded-full bg-emerald-950/5 hover:bg-emerald-950/10 text-[#163729] font-bold flex items-center justify-center transition" title="Предыдущий день" aria-label="Предыдущий день">
+                            ←
+                        </button>
+                        <button id="nextDayBtn" type="button" class="w-9 h-9 rounded-full bg-emerald-950/5 hover:bg-emerald-950/10 text-[#163729] font-bold flex items-center justify-center transition" title="Следующий день" aria-label="Следующий день">
+                            →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Заголовок дня -->
+                <h2 id="cardTitle" class="font-serif-warm text-2xl sm:text-4xl font-bold text-[#143326] leading-snug mb-4">
+                    Заголовок дня
+                </h2>
+
+                <!-- Задание / мини-квест дня -->
+                <div class="bg-[#faf5ea] border border-emerald-900/10 rounded-2xl p-4 sm:p-5 mb-4">
+                    <div class="text-xs uppercase tracking-wider font-extrabold text-[#1d543e] mb-1.5 flex items-center gap-1.5">
+                        <span>🌿</span>
+                        <span>Задание и мини-квест дня</span>
+                    </div>
+                    <p id="cardTask" class="text-sm sm:text-base text-[#23332b] leading-relaxed font-medium">
+                        Текст задания...
+                    </p>
+                </div>
+
+                <!-- Стих из Библии в Синодальном переводе -->
+                <div class="bg-amber-50/75 border border-amber-300/60 rounded-2xl p-4 sm:p-5 mb-4">
+                    <div class="text-xs uppercase tracking-wider font-extrabold text-[#7a5209] mb-1.5 flex items-center justify-between gap-2">
+                        <span class="flex items-center gap-1.5">
+                            <span>📜</span>
+                            <span>Слово Писания</span>
+                        </span>
+                        <span id="cardVerseRef" class="text-xs font-bold text-[#8c5f0c]">Михей 5:2</span>
+                    </div>
+                    <blockquote id="cardVerseText" class="font-serif-warm italic text-lg sm:text-xl text-[#1b2e25] leading-relaxed">
+                        «...»
+                    </blockquote>
+                    <div class="text-[11px] text-[#6d7d75] mt-1">Синодальный перевод</div>
+                </div>
+
+                <!-- Загадка или образная строка для размышления с проверкой отгадки -->
+                <div class="bg-emerald-950/[0.03] border border-emerald-900/15 rounded-2xl p-4 sm:p-5 mb-6">
+                    <div class="text-xs uppercase tracking-wider font-extrabold text-[#163729] mb-1.5 flex items-center gap-1.5">
+                        <span id="cardPoeticIcon">✨</span>
+                        <span id="cardPoeticLabel">Загадка дня</span>
+                    </div>
+                    <p id="cardPoeticText" class="font-serif-warm text-lg sm:text-xl text-[#1d2b24] leading-relaxed mb-3">
+                        Строка или загадка...
+                    </p>
+
+                    <button id="checkAnswerBtn" type="button" class="px-4 py-2 rounded-xl bg-white hover:bg-amber-50 text-[#163729] border border-emerald-900/20 text-xs sm:text-sm font-bold shadow-xs transition active:scale-95">
+                        Проверить отгадку
+                    </button>
+
+                    <div id="cardAnswerBox" class="hidden mt-3 p-3.5 rounded-xl bg-emerald-900/10 border border-emerald-800/20 text-xs sm:text-sm text-[#143326] font-semibold leading-relaxed">
+                        <span id="cardAnswerText">Отгадка...</span>
+                    </div>
+                </div>
+
+                <!-- Главная кнопка выполнения дня -->
+                <button id="markDayDoneBtn" type="button" class="w-full py-4 px-6 rounded-2xl font-bold text-base sm:text-lg shadow-lg transition active:scale-[0.99] flex items-center justify-center gap-2">
+                    <span id="markDayDoneLabel">Я выполнил! ✨</span>
+                </button>
+            </div>
+
+            <!-- Правая колонка (5/12): Сетка из 25 дней (1–25 декабря) -->
+            <div class="lg:col-span-5 bg-[#faf5ea] rounded-3xl p-5 sm:p-6 shadow-xl border border-amber-200/80">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <div>
+                        <h3 class="font-serif-warm text-2xl font-bold text-[#143326]">Дни адвента</h3>
+                        <p class="text-xs text-[#55685f]">С 1 по 25 декабря — выберите любой день</p>
+                    </div>
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-900/10 text-[#163729]">
+                        1–25 дек.
+                    </span>
+                </div>
+
+                <!-- Легенда состояний -->
+                <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-[#55685f] mb-4">
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm bg-white border border-emerald-900/20 inline-block"></span>
+                        Ожидает
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm bg-[#edd082] border border-[#c79434] inline-block"></span>
+                        Выполнено
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm ring-2 ring-[#d4a349] bg-white inline-block"></span>
+                        Открыт сейчас
+                    </span>
+                </div>
+
+                <!-- Сетка кнопок 1–25 -->
+                <div id="daysGrid" class="grid grid-cols-5 gap-2 sm:gap-2.5"></div>
+
+                <!-- Пояснение по ключевым дням -->
+                <div class="mt-5 pt-4 border-t border-emerald-950/10 text-xs text-[#55685f] leading-relaxed">
+                    Значок свечи на днях 5, 10, 15, 20 и 25 отмечает ключевые ступени пяти свечей рождественского венка.
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- МОДАЛЬНОЕ ОКНО: ДЛЯ РОДИТЕЛЕЙ / ВЕДУЩИХ                    -->
+    <!-- ========================================================= -->
+    <div id="leadersModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop overflow-y-auto">
+        <div class="modal-panel relative w-full max-w-lg bg-[#fffdf8] text-[#1d2b24] rounded-3xl p-6 sm:p-7 shadow-2xl border border-amber-300/70 my-auto">
+            <button id="closeLeadersModalBtn" type="button" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-emerald-950/10 hover:bg-emerald-950/15 text-[#163729] font-bold flex items-center justify-center transition" aria-label="Закрыть">
+                ✕
+            </button>
+
+            <div class="text-xs uppercase tracking-widest font-extrabold text-[#8c5f0c] mb-1">
+                Памятка для семьи, молодёжи и группы
+            </div>
+            <h2 class="font-serif-warm text-3xl font-bold text-[#143326] mb-3">
+                Для родителей и ведущих
+            </h2>
+
+            <div class="space-y-3 text-sm text-[#374a41] leading-relaxed mb-5">
+                <p>
+                    Рождественский адвент-календарь <strong>«Свет Рождества»</strong> рассчитан на ежедневное осмысленное ожидание с 1 по 25 декабря: каждый день объединяет практический мини-квест или семейный разговор, стих из Библии (в Синодальном переводе) и загадку или образную строку для размышления с проверкой ответа.
+                </p>
+                <p>
+                    В верхней части размещены четыре свечи ожидания — <strong>Свеча пророчества</strong>, <strong>Вифлеемская свеча</strong>, <strong>Свеча ангелов</strong> и <strong>Свеча пастухов</strong> — а в центре расположена пятая, <strong>Рождественская свеча</strong>. Нажимайте на любую свечу, чтобы зажечь её, прочесть значение и стих и перейти к связанному дню.
+                </p>
+                <p class="text-xs text-[#55685f] bg-[#faf5ea] p-3 rounded-2xl border border-emerald-900/10">
+                    Отмеченные дни и зажжённые свечи сохраняются в памяти вашего браузера (<code>localStorage</code>) на этом устройстве.
+                </p>
+            </div>
+
+            <div class="space-y-2.5">
+                <button id="copyInviteBtn" type="button" class="w-full py-3.5 px-5 rounded-2xl bg-[#163729] hover:bg-[#1e4937] active:scale-[0.99] text-[#faf5ea] font-bold text-sm shadow transition flex items-center justify-center gap-2">
+                    <span>📋</span>
+                    <span>Скопировать текст приглашения для чата</span>
+                </button>
+
+                <button id="resetProgressBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold transition">
+                    Сбросить отметки дней и свечей
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Всплывающее уведомление -->
+    <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300 px-4 py-2.5 rounded-2xl bg-[#143326] text-[#faf5ea] border border-amber-300/50 shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2">
+        <span id="toastIcon">🕯️</span>
+        <span id="toastText">Готово</span>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. ПЯТЬ СВЕЧЕЙ АДВЕНТА (4 ОЖИДАНИЯ + ЦЕНТРАЛЬНАЯ РОЖДЕСТВЕНСКАЯ)
+        // ============================================================
+        const adventCandles = [
+            {
+                id: 1,
+                slotOrder: 1,
+                badge: "1-я свеча ожидания",
+                name: "Свеча пророчества",
+                shortName: "Пророчества",
+                linkedDay: 5,
+                meaning: "Первая свеча напоминает о древних пророчествах, которые веками поддерживали ожидание прихода Мессии даже в самые тёмные эпохи.",
+                verseRef: "Михей 5:2",
+                verseText: "«И ты, Вифлеем-Ефрафа, мал ли ты между тысячами Иудиными? из тебя произойдет Мне Тот, Который должен быть Владыкою в Израиле, и Которого происхождение из начала, от дней вечных»."
+            },
+            {
+                id: 2,
+                slotOrder: 2,
+                badge: "2-я свеча ожидания",
+                name: "Вифлеемская свеча",
+                shortName: "Вифлеемская",
+                linkedDay: 10,
+                meaning: "Вторая свеча обращает взгляд к тихому Вифлеему — месту, где обетование о рождении Царя и Князя мира обрело реальность.",
+                verseRef: "Исаия 9:6",
+                verseText: "«Ибо младенец родился нам — Сын дан нам; и владычество на раменах Его, и нарекут имя Ему: Чудный, Советник, Бог крепкий, Отец вечности, Князь мира»."
+            },
+            {
+                id: 5,
+                slotOrder: 3,
+                badge: "5-я свеча • Центральная",
+                name: "Рождественская свеча",
+                shortName: "Рождественская",
+                isChristCandle: true,
+                linkedDay: 25,
+                meaning: "В центре венка горит Рождественская свеча — знак прихода Христа в мир, приносящего свет, мир на земле и Божье благоволение к людям.",
+                verseRef: "Лука 2:14",
+                verseText: "«Слава в вышних Богу, и на земле мир, в человеках благоволение!»"
+            },
+            {
+                id: 3,
+                slotOrder: 4,
+                badge: "3-я свеча ожидания",
+                name: "Свеча ангелов",
+                shortName: "Ангелов",
+                linkedDay: 15,
+                meaning: "Третья свеча — о вестниках с небес, призвавших не бояться и открывших людям весть о великой радости, предназначенной для всех.",
+                verseRef: "Лука 2:10",
+                verseText: "«И сказал им Ангел: не бойтесь; я возвещаю вам великую радость, которая будет всем людям»."
+            },
+            {
+                id: 4,
+                slotOrder: 5,
+                badge: "4-я свеча ожидания",
+                name: "Свеча пастухов",
+                shortName: "Пастухов",
+                linkedDay: 20,
+                meaning: "Четвёртая свеча — о живом отклике пастухов, которые не отложили встречу, поспешили в Вифлеем и стали свидетелями увиденного.",
+                verseRef: "Лука 2:15–16",
+                verseText: "«Когда Ангелы отошли от них на небо, пастухи сказали друг другу: пойдем в Вифлеем и посмотрим, что там случилось, о чем возвестил нам Господь. И, поспешив, пришли и нашли Марию и Иосифа, и Младенца, лежащего в яслях»."
+            }
+        ];
+
+        // ============================================================
+        // 2. 25 ДНЕЙ АДВЕНТА (1–25 ДЕКАБРЯ) ДЛЯ СЕМЬИ И ГРУППЫ
+        // ============================================================
+        const adventDays = [
+            {
+                day: 1,
+                candleId: 1,
+                title: "Карта тихого ожидания",
+                task: "Мини-квест вечера: выберите в доме или комнате «точку света» (свечу, лампу или уголок у окна), где вы будете собираться в декабре, и запишите на одном листе три вещи, которые хотите замедлить в эту зиму.",
+                verseRef: "Псалом 26:14",
+                verseText: "«Надейся на Господа, мужайся, и да укрепляется сердце твое, и надейся на Господа».",
+                poeticType: "riddle",
+                poeticText: "Не торопит стрелки часов, не шумит ветром, но помогает удержать курс, когда вокруг всё сбивается с ритма. Что это?",
+                answer: "Отгадка: внутренняя надежда и сосредоточенность на главном."
+            },
+            {
+                day: 2,
+                candleId: 1,
+                title: "Письмо без спешки",
+                task: "Напишите настоящее бумажное письмо или длинное осмысленное сообщение человеку, который в этом году поддержал вашу семью или группу, но редко слышит подробные слова благодарности.",
+                verseRef: "Притчи 16:24",
+                verseText: "«Приятная речь — сотовый мед, сладка для души и целебна для костей».",
+                poeticType: "line",
+                poeticText: "«Слово, сказанное вовремя и без спешки, способно согреть дольше любого пламени».",
+                answer: "Размышление: какие конкретные поступки этого человека стоит вспомнить в письме?"
+            },
+            {
+                day: 3,
+                candleId: 1,
+                title: "Хроника скрытых даров",
+                task: "Вспомните за ужином три события уходящего года, которые сначала показались неудобными или обычными, но позже принесли пользу или добрый плод.",
+                verseRef: "1 Фессалоникийцам 5:18",
+                verseText: "«За все благодарите: ибо такова о вас воля Божия во Христе Иисусе».",
+                poeticType: "riddle",
+                poeticText: "Сначала выглядит как закрытый конверт с непонятным адресом, а открывается лишь со временем. Что это?",
+                answer: "Отгадка: жизненный опыт, за который мы учимся благодарить."
+            },
+            {
+                day: 4,
+                candleId: 1,
+                title: "Освобождая пространство для других",
+                task: "Разберите вместе один шкаф, полку или стопку вещей и отложите то, что в хорошем состоянии, но давно не используется — чтобы передать тем, кому это пригодится.",
+                verseRef: "Галатам 6:9",
+                verseText: "«Делая добро, да не унываем, ибо в свое время пожнем, если не ослабеем».",
+                poeticType: "line",
+                poeticText: "«Освобождая руки и дом от лишнего, мы открываем место для живого участия».",
+                answer: "Размышление: что оказалось сложнее отпустить — саму вещь или привычку её хранить?"
+            },
+            {
+                day: 5,
+                candleId: 1,
+                title: "Свеча пророчества: голос из прошлого в будущее",
+                task: "Зажгите первую свечу — Свечу пророчества. Прочитайте Михей 5:2 и обсудите: почему обещание о Спасителе звучало именно о небольшом Вифлееме, а не о шумной столице?",
+                verseRef: "Михей 5:2",
+                verseText: "«И ты, Вифлеем-Ефрафа, мал ли ты между тысячами Иудиными? из тебя произойдет Мне Тот, Который должен быть Владыкою в Израиле, и Которого происхождение из начала, от дней вечных».",
+                poeticType: "riddle",
+                poeticText: "Не громкий гром посреди площади, а тихий голос пророчества, который звучит сквозь столетия, пока не наступит час. Что это?",
+                answer: "Отгадка: обетование Божье, ожидающее своего исполнения."
+            },
+            {
+                day: 6,
+                candleId: 2,
+                title: "Вечер одного источника света",
+                task: "Эксперимент вечера: на 30 минут выключите верхний свет и экраны, оставив только одну свечу или настольную лампу. Понаблюдайте, как меняются тени, голоса и внимание друг к другу.",
+                verseRef: "Псалом 118:105",
+                verseText: "«Слово Твое — светильник ноге моей и свет стезе моей».",
+                poeticType: "line",
+                poeticText: "«Один скромный огонёк в полумраке собирает взгляды там, где яркий свет рассеивает их».",
+                answer: "Размышление: что стало легче заметить в разговоре, когда вокруг стало тише и темнее?"
+            },
+            {
+                day: 7,
+                candleId: 2,
+                title: "Хлеб на двоих",
+                task: "Испеките простой хлеб, лепёшки или печенье и разделите их с соседом, коллегой или гостем, с которым обычно общаетесь только на бегу.",
+                verseRef: "Деяния 2:46",
+                verseText: "«И каждый день единодушно пребывали в храме и, преломляя по домам хлеб, принимали пищу в веселии и простоте сердца».",
+                poeticType: "riddle",
+                poeticText: "Он прост на вид, пахнет домом и становится настоящим знаком доверия, когда им делятся за одним столом. Что это?",
+                answer: "Отгадка: хлеб за общим столом."
+            },
+            {
+                day: 8,
+                candleId: 2,
+                title: "Час без суеты и спешки",
+                task: "Выберите один вечерний час и намеренно не планируйте на него ни одной задачи: ни звонков, ни списков дел, ни новостей. Позвольте себе просто быть рядом с близкими.",
+                verseRef: "Исаия 30:15",
+                verseText: "«Ибо так говорит Господь Бог, Святый Израилев: оставаясь на месте и в покое вы спаслись бы; в тишине и уповании — крепость ваша».",
+                poeticType: "line",
+                poeticText: "«Тишина — не пустота, а пространство, в котором душа снова слышит саму себя».",
+                answer: "Размышление: какие мысли всплыли, когда исчез привычный фоновый шум?"
+            },
+            {
+                day: 9,
+                candleId: 2,
+                title: "Незаметная поддержка",
+                task: "Подумайте о человеке из вашего окружения, которому сейчас тяжело (болезнь, переезд, одиночество, сложный период), и окажите практическую помощь: купите продукты, помогите с делами или побудете рядом.",
+                verseRef: "Римлянам 12:10",
+                verseText: "«Будьте братолюбивы друг ко другу с нежностью; в почтительности друг друга предупреждайте».",
+                poeticType: "riddle",
+                poeticText: "Не требует громких речей, но держит человека на плаву, когда почва уходит из-под ног. Что это?",
+                answer: "Отгадка: живая солидарность и вовремя протянутая рука."
+            },
+            {
+                day: 10,
+                candleId: 2,
+                title: "Вифлеемская свеча: там, где рождается мир",
+                task: "Зажгите первую и вторую свечи — Свечу пророчества и Вифлеемскую свечу. Прочитайте Исаия 9:6 и обсудите, что значит титул «Князь мира» в мире, полном тревог.",
+                verseRef: "Исаия 9:6",
+                verseText: "«Ибо младенец родился нам — Сын дан нам; и владычество на раменах Его, и нарекут имя Ему: Чудный, Советник, Бог крепкий, Отец вечности, Князь мира».",
+                poeticType: "line",
+                poeticText: "«Мир приходит не шумом колесниц, а тихим светом там, где его меньше всего ждут».",
+                answer: "Размышление: в чём отличается внешний покой от внутреннего мира, который даёт Христос?"
+            },
+            {
+                day: 11,
+                candleId: 2,
+                title: "Мост через старую границу",
+                task: "Вспомните человека, с которым общение остыло или прервалось из-за недосказанности. Напишите ему спокойное, открытое сообщение без упрёков и требований.",
+                verseRef: "Псалом 36:5",
+                verseText: "«Предай Господу путь твой и уповай на Него, и Он совершит».",
+                poeticType: "riddle",
+                poeticText: "Строится не из камня и стали, а из смелости сделать первый шаг навстречу. Что это?",
+                answer: "Отгадка: шаг к примирению."
+            },
+            {
+                day: 12,
+                candleId: 2,
+                title: "Диалог о том, что мирит",
+                task: "Поговорите в семье или группе о том, какие фразы или привычки чаще всего разжигают спор, а какие помогают услышать друг друга и остановить напряжение.",
+                verseRef: "Матфея 5:9",
+                verseText: "«Блаженны миротворцы, ибо они будут наречены сынами Божиими».",
+                poeticType: "line",
+                poeticText: "«Миротворец не замалчивает правду, но ищет путь, чтобы сохранить человеческое достоинство каждого».",
+                answer: "Размышление: какое правило общения поможет вашей семье или группе в ближайшую неделю?"
+            },
+            {
+                day: 13,
+                candleId: 2,
+                title: "Вечер честных вопросов",
+                task: "Задайте друг другу два вопроса: «От чего ты сейчас больше всего устаёшь?» и «Что даёт тебе силы?». Выслушайте ответы до конца, не перебивая и не давая поспешных советов.",
+                verseRef: "Иоанна 14:27",
+                verseText: "«Мир оставляю вам, мир Мой даю вам; не так, как мир дает, Я даю вам. Да не смущается сердце ваше и да не устрашается».",
+                poeticType: "riddle",
+                poeticText: "Иногда нужно просто быть рядом и слушать, чтобы чужая ноша стала вдвое легче. Что это?",
+                answer: "Отгадка: внимательное выслушивание и соучастие."
+            },
+            {
+                day: 14,
+                candleId: 2,
+                title: "Скрытый добрый след",
+                task: "Сделайте сегодня доброе дело так, чтобы никто не знал об авторстве: оплатите чужой кофе, наведите порядок в общем месте или оставьте ободряющую записку.",
+                verseRef: "Матфея 6:3–4",
+                verseText: "«У тебя же, когда творишь милостыню, пусть левая рука твоя не знает, что делает правая, чтобы милостыня твоя была втайне; и Отец твой, видящий тайное, воздаст тебе явно».",
+                poeticType: "line",
+                poeticText: "«Добро, не ищущее признания, остаётся самым чистым и свободным».",
+                answer: "Размышление: легко ли было сделать доброе дело без желания быть замеченным?"
+            },
+            {
+                day: 15,
+                candleId: 3,
+                title: "Свеча ангелов: весть, снимающая страх",
+                task: "Зажгите третью свечу — Свечу ангелов. Прочитайте Лука 2:10 и подумайте: какие страхи чаще всего мешают людям увидеть рождественскую радость сегодня?",
+                verseRef: "Лука 2:10",
+                verseText: "«И сказал им Ангел: не бойтесь; я возвещаю вам великую радость, которая будет всем людям».",
+                poeticType: "riddle",
+                poeticText: "Она приходит не как громкий смех на празднике, а как тихая весть о том, что темнота не окончательна. Что это?",
+                answer: "Отгадка: рождественская радость, открытая всем людям."
+            },
+            {
+                day: 16,
+                candleId: 3,
+                title: "История одной песни",
+                task: "Выберите рождественский гимн или песню, прочитайте её текст как стихотворение и обсудите, какой образ или строка откликается сильнее всего именно сейчас.",
+                verseRef: "Псалом 97:1",
+                verseText: "«Воспойте Господу песнь новую, ибо Он сотворил чудеса...».",
+                poeticType: "line",
+                poeticText: "«Когда слова веры обретают мелодию, они запоминаются сердцем глубже, чем долгий спор».",
+                answer: "Размышление: какая строчка из выбранной песни звучит для вас как личная молитва?"
+            },
+            {
+                day: 17,
+                candleId: 3,
+                title: "Зимний прогулочный квест",
+                task: "Отправляясь на прогулку, найдите пять деталей зимы или подготовки к празднику (иней, следы, свет в окнах, вечнозелёную хвою, улыбку прохожего) и обсудите, как они связаны с темой света.",
+                verseRef: "Псалом 147:5",
+                verseText: "«Велик Господь наш и велика крепость Его, и разум Его неизмерим».",
+                poeticType: "riddle",
+                poeticText: "Тысячи неповторимых узоров падают с неба, но стоит согреть их — и они превращаются в капли воды. Что это?",
+                answer: "Отгадка: снежинки."
+            },
+            {
+                day: 18,
+                candleId: 3,
+                title: "Светлая улыбка как знак доверия",
+                task: "Постарайтесь сегодня быть особенно приветливыми с теми, с кем общаетесь в очереди, в дороге или на работе — там, где обычно люди спешат и хмурятся.",
+                verseRef: "Притчи 17:22",
+                verseText: "«Веселое сердце благотворно, как врачевство...».",
+                poeticType: "line",
+                poeticText: "«Доброжелательный взгляд иногда меняет атмосферу целого разговора».",
+                answer: "Размышление: как менялся тон людей вокруг, когда вы встречали их с открытой улыбкой?"
+            },
+            {
+                day: 19,
+                candleId: 3,
+                title: "Неожиданное место для чуда",
+                task: "Прочитайте Лука 2:7 и обсудите: почему в библейской истории великое событие происходит в яслях, а не во дворце?",
+                verseRef: "Лука 2:7",
+                verseText: "«И родила Сына своего первенца, и спеленала Его, и положила Его в ясли, потому что не было им места в гостинице».",
+                poeticType: "riddle",
+                poeticText: "Не трон и не мраморный зал, а простая кормушка, ставшая колыбелью для Того, Кто пришёл к каждому. Что это?",
+                answer: "Отгадка: вифлеемские ясли."
+            },
+            {
+                day: 20,
+                candleId: 4,
+                title: "Свеча пастухов: поспешить навстречу",
+                task: "Зажгите четвёртую свечу — Свечу пастухов. Прочитайте Лука 2:15–16 и поговорите о том, что помогает нам не откладывать добрые дела и духовные шаги «на потом».",
+                verseRef: "Лука 2:15–16",
+                verseText: "«Когда Ангелы отошли от них на небо, пастухи сказали друг другу: пойдем в Вифлеем и посмотрим, что там случилось, о чем возвестил нам Господь. И, поспешив, пришли и нашли Марию и Иосифа, и Младенца, лежащего в яслях».",
+                poeticType: "line",
+                poeticText: "«Пастухи не стали долго раздумывать: услышав весть, они пошли проверить и увидеть сами».",
+                answer: "Размышление: к какому шагу вы готовы перейти уже сегодня, не откладывая до праздника?"
+            },
+            {
+                day: 21,
+                candleId: 4,
+                title: "Свидетельство о пережитом",
+                task: "Поделитесь в кругу семьи или друзей одной короткой историей о том, как вы пережили помощь, утешение или ответ в нужный момент.",
+                verseRef: "Лука 2:20",
+                verseText: "«И возвратились пастухи, славя и хваля Бога за все то, что слышали и видели...».",
+                poeticType: "riddle",
+                poeticText: "Это не сухая теория и не чужой пересказ, а честный рассказ о том, что ты сам увидел и пережил. Что это?",
+                answer: "Отгадка: живое свидетельство."
+            },
+            {
+                day: 22,
+                candleId: 4,
+                title: "Дар с историей",
+                task: "Подготовьте небольшой подарок или знак внимания, вложив внутрь записку с объяснением, почему вы выбрали именно это и чего желаете человеку.",
+                verseRef: "Иакова 1:17",
+                verseText: "«Всякое даяние доброе и всякий дар совершенный нисходит свыше, от Отца светов...».",
+                poeticType: "line",
+                poeticText: "«Ценность подарка не в цене, а в том, насколько внимательно вы подумали о другом».",
+                answer: "Размышление: какое пожелание вы хотите вложить в свой подарок?"
+            },
+            {
+                day: 23,
+                candleId: 4,
+                title: "Молитва за тех, кто рядом и вдали",
+                task: "Составьте список из нескольких имён — родных, друзей, наставников и тех, кто сейчас нуждается в мире и утешении — и помолитесь о каждом по очереди.",
+                verseRef: "1 Иоанна 4:11",
+                verseText: "«Возлюбленные! если так возлюбил нас Бог, то и мы должны любить друг друга».",
+                poeticType: "riddle",
+                poeticText: "Невидимая нить, связывающая сердце с Богом и с теми, о ком мы переживаем на расстоянии. Что это?",
+                answer: "Отгадка: молитва за ближних."
+            },
+            {
+                day: 24,
+                candleId: 4,
+                title: "Четыре свечи на пороге праздника",
+                task: "Зажгите четыре свечи ожидания — пророчества, Вифлеемскую, ангелов и пастухов. Вспомните, какой смысл несла каждая из них в эти недели.",
+                verseRef: "Иоанна 1:4–5",
+                verseText: "«В Нем была жизнь, и жизнь была свет человеков. И свет во тьме светит, и тьма не объяла его».",
+                poeticType: "line",
+                poeticText: "«Четыре свечи уже зажжены, и каждая готовит сердце встретить главный свет».",
+                answer: "Размышление: какой из четырёх смыслов — пророчество, Вифлеем, весть ангелов или отклик пастухов — стал вам ближе всего?"
+            },
+            {
+                day: 25,
+                candleId: 5,
+                title: "Рождественская свеча: свет, пришедший в мир",
+                task: "Зажгите четыре свечи ожидания и центральную — Рождественскую свечу. Прочитайте вслух Лука 2:14 и разделите трапезу или момент тихой благодарности за приход Христа.",
+                verseRef: "Лука 2:14",
+                verseText: "«Слава в вышних Богу, и на земле мир, в человеках благоволение!».",
+                poeticType: "line",
+                poeticText: "«Пять огней соединяются в один венок: свет пришёл в мир, чтобы мир и благодать вошли в каждый дом».",
+                answer: "Благословение Рождества: пусть свет, мир и радость о родившемся Спасителе сопровождают вас в новом году."
+            }
+        ];
+
+        // ============================================================
+        // 3. СОСТОЯНИЕ, ЗВУК И LOCALSTORAGE
+        // ============================================================
+        const STORAGE_KEY_DAYS = 'christmas_advent_25_days_v1';
+        const STORAGE_KEY_CANDLES = 'christmas_advent_25_candles_v1';
+
+        let completedDays = new Set();
+        let litCandles = new Set();
+        let currentDay = 1;
+        let selectedCandleId = 1;
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        // Мягкий колокольный перезвон через Web Audio API
+        function playBellChime(mode = 'done') {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const now = audioCtx.currentTime;
+                const notes = mode === 'done'
+                    ? [587.33, 783.99, 987.77, 1174.66]
+                    : [659.25, 880.00];
+
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+
+                    gain.gain.setValueAtTime(0.0001, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.08 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.6);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.65);
+                });
+            } catch (err) {
+                console.warn('Аудио недоступно:', err);
+            }
+        }
+
+        function loadSavedState() {
+            try {
+                const rawDays = localStorage.getItem(STORAGE_KEY_DAYS);
+                if (rawDays) {
+                    const parsed = JSON.parse(rawDays);
+                    if (Array.isArray(parsed)) {
+                        completedDays = new Set(parsed.filter(n => n >= 1 && n <= 25));
+                    }
+                }
+                const rawCandles = localStorage.getItem(STORAGE_KEY_CANDLES);
+                if (rawCandles) {
+                    const parsedC = JSON.parse(rawCandles);
+                    if (Array.isArray(parsedC)) {
+                        litCandles = new Set(parsedC.filter(n => n >= 1 && n <= 5));
+                    }
+                }
+            } catch (e) {
+                console.warn('Не удалось прочитать сохранённый прогресс:', e);
+            }
+        }
+
+        function persistState() {
+            try {
+                localStorage.setItem(STORAGE_KEY_DAYS, JSON.stringify([...completedDays]));
+                localStorage.setItem(STORAGE_KEY_CANDLES, JSON.stringify([...litCandles]));
+            } catch (e) {
+                console.warn('Не удалось сохранить прогресс:', e);
+            }
+        }
+
+        // ============================================================
+        // 4. САЛЮТ ИЗ ЗВЁЗДОЧЕК ПРИ ВЫПОЛНЕНИИ ЗАДАНИЯ
+        // ============================================================
+        const sparkleCanvas = document.getElementById('sparkleCanvas');
+        const sparkleCtx = sparkleCanvas.getContext('2d');
+        let stars = [];
+        let starAnimId = null;
+
+        function resizeSparkleCanvas() {
+            sparkleCanvas.width = window.innerWidth;
+            sparkleCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeSparkleCanvas);
+        resizeSparkleCanvas();
+
+        function drawFourPointStar(ctx, x, y, r) {
+            ctx.beginPath();
+            ctx.moveTo(x, y - r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.quadraticCurveTo(x, y, x, y + r);
+            ctx.quadraticCurveTo(x, y, x - r, y);
+            ctx.quadraticCurveTo(x, y, x, y - r);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function launchStarBurst() {
+            const colors = ['#fde68a', '#fbbf24', '#fef9c3', '#86efac', '#ffffff'];
+            const cx = window.innerWidth * 0.5;
+            const cy = window.innerHeight * 0.52;
+
+            for (let i = 0; i < 54; i++) {
+                const angle = (Math.PI * 2 * i) / 54 + (Math.random() - 0.5) * 0.25;
+                const speed = Math.random() * 6.5 + 2.5;
+                stars.push({
+                    x: cx,
+                    y: cy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 1.5,
+                    r: Math.random() * 6 + 4,
+                    color: colors[i % colors.length],
+                    alpha: 1
+                });
+            }
+
+            if (!starAnimId) {
+                animateStars();
+            }
+        }
+
+        function animateStars() {
+            sparkleCtx.clearRect(0, 0, sparkleCanvas.width, sparkleCanvas.height);
+            for (let i = stars.length - 1; i >= 0; i--) {
+                const s = stars[i];
+                s.x += s.vx;
+                s.y += s.vy;
+                s.vy += 0.14;
+                s.vx *= 0.97;
+                s.alpha -= 0.018;
+
+                if (s.alpha <= 0) {
+                    stars.splice(i, 1);
+                    continue;
+                }
+
+                sparkleCtx.save();
+                sparkleCtx.globalAlpha = s.alpha;
+                sparkleCtx.fillStyle = s.color;
+                drawFourPointStar(sparkleCtx, s.x, s.y, s.r);
+                sparkleCtx.restore();
+            }
+
+            if (stars.length > 0) {
+                starAnimId = requestAnimationFrame(animateStars);
+            } else {
+                starAnimId = null;
+            }
+        }
+
+        // ============================================================
+        // 5. ОТРИСОВКА ПЯТИ СВЕЧЕЙ РОЖДЕСТВЕНСКОГО ВЕНКА
+        // ============================================================
+        function createCandleSvg(isLit, isChristCandle) {
+            const waxColor = isChristCandle ? '#fff9e6' : '#fdf6e3';
+            const waxStroke = isChristCandle ? '#d4a349' : '#c9b484';
+            return `
+                <svg viewBox="0 0 64 96" class="w-11 h-16 mx-auto overflow-visible" aria-hidden="true">
+                    ${isLit ? '<circle cx="32" cy="20" r="18" fill="rgba(251, 191, 36, 0.28)"></circle>' : ''}
+                    <g class="${isLit ? 'flame-active' : 'opacity-20'}">
+                        <path d="M32 6 C38 15, 39 23, 32 27 C25 23, 26 15, 32 6 Z" fill="${isLit ? '#fbbf24' : '#94a3b8'}" />
+                        ${isLit ? '<path d="M32 13 C35 18, 35 22, 32 25 C29 22, 29 18, 32 13 Z" fill="#fef9c3" />' : ''}
+                    </g>
+                    <line x1="32" y1="27" x2="32" y2="33" stroke="#334155" stroke-width="2" stroke-linecap="round" />
+                    <rect x="18" y="33" width="28" height="50" rx="6" fill="${waxColor}" stroke="${waxStroke}" stroke-width="2" />
+                    <rect x="13" y="83" width="38" height="6" rx="3" fill="${isChristCandle ? '#c79434' : '#163729'}" />
+                </svg>
+            `;
+        }
+
+        function renderCandles() {
+            const grid = document.getElementById('candlesGrid');
+            grid.innerHTML = '';
+
+            const orderedCandles = [...adventCandles].sort((a, b) => a.slotOrder - b.slotOrder);
+
+            orderedCandles.forEach(candle => {
+                const isLit = litCandles.has(candle.id);
+                const isSelected = selectedCandleId === candle.id;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `day-tile text-left rounded-3xl p-4 border transition flex flex-col justify-between ${
+                    isLit ? 'candle-card-lit text-[#1d2b24]' : 'bg-[#faf5ea]/95 border-amber-200/80 text-[#1d2b24]'
+                } ${isSelected ? 'ring-2 ring-[#d4a349]' : ''} ${candle.isChristCandle ? 'sm:col-span-2 lg:col-span-1 border-2 border-amber-400/90' : ''}`;
+
+                btn.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between gap-1 mb-1">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider ${candle.isChristCandle ? 'text-[#8c5f0c]' : 'text-[#55685f]'}">
+                                ${candle.isChristCandle ? '5-я • Центр' : `${candle.id}-я свеча`}
+                            </span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isLit ? 'bg-amber-200/80 text-[#5c3d04]' : 'bg-emerald-950/10 text-[#55685f]'}">
+                                ${isLit ? 'Горит' : 'Нажмите'}
+                            </span>
+                        </div>
+
+                        <div class="my-1">
+                            ${createCandleSvg(isLit, candle.isChristCandle)}
+                        </div>
+
+                        <div class="font-serif-warm text-xl font-bold text-[#143326] text-center">
+                            ${candle.shortName}
+                        </div>
+                    </div>
+
+                    <div class="mt-2 pt-2 border-t border-emerald-950/10 text-[11px] text-[#55685f] text-center font-semibold">
+                        ${candle.verseRef} • День ${candle.linkedDay}
+                    </div>
+                `;
+
+                btn.addEventListener('click', () => {
+                    selectedCandleId = candle.id;
+                    if (!litCandles.has(candle.id)) {
+                        litCandles.add(candle.id);
+                        persistState();
+                        playBellChime('open');
+                        launchStarBurst();
+                        showToast(`Зажжена: «${candle.name}»`, '🕯️');
+                    } else {
+                        playBellChime('open');
+                    }
+                    renderCandles();
+                    renderSelectedCandleBanner();
+                    updateStats();
+                });
+
+                grid.appendChild(btn);
+            });
+        }
+
+        function renderSelectedCandleBanner() {
+            const candle = adventCandles.find(c => c.id === selectedCandleId) || adventCandles[0];
+            const isLit = litCandles.has(candle.id);
+
+            document.getElementById('candleBannerTag').textContent = candle.badge;
+            document.getElementById('candleBannerTitle').textContent = candle.name;
+            document.getElementById('candleBannerMeaning').textContent = candle.meaning;
+            document.getElementById('candleBannerVerse').textContent = `${candle.verseText} (${candle.verseRef}, Синодальный перевод)`;
+
+            const toggleBtn = document.getElementById('toggleBannerCandleBtn');
+            toggleBtn.textContent = isLit ? 'Погасить свечу' : 'Зажечь эту свечу 🕯️';
+
+            const jumpBtn = document.getElementById('jumpToCandleDayBtn');
+            jumpBtn.textContent = `Открыть день ${candle.linkedDay} декабря →`;
+        }
+
+        // ============================================================
+        // 6. ОТРИСОВКА КАРТОЧКИ ДНЯ И СЕТКИ 1–25 ДЕКАБРЯ
+        // ============================================================
+        function renderDayCard() {
+            const dayData = adventDays.find(d => d.day === currentDay) || adventDays[0];
+            const candle = adventCandles.find(c => c.id === dayData.candleId) || adventCandles[0];
+            const isDone = completedDays.has(dayData.day);
+
+            document.getElementById('cardDayBadge').textContent = `${dayData.day} декабря`;
+            document.getElementById('cardCandlePill').textContent = `🕯️ ${candle.name}`;
+            document.getElementById('cardTitle').textContent = dayData.title;
+            document.getElementById('cardTask').textContent = dayData.task;
+            document.getElementById('cardVerseRef').textContent = dayData.verseRef;
+            document.getElementById('cardVerseText').textContent = dayData.verseText;
+
+            const isRiddle = dayData.poeticType === 'riddle';
+            document.getElementById('cardPoeticIcon').textContent = isRiddle ? '🧩' : '🪶';
+            document.getElementById('cardPoeticLabel').textContent = isRiddle ? 'Загадка дня' : 'Образная строка для размышления';
+            document.getElementById('cardPoeticText').textContent = dayData.poeticText;
+
+            const checkBtn = document.getElementById('checkAnswerBtn');
+            checkBtn.textContent = isRiddle ? 'Проверить отгадку' : 'Открыть размышление к строке';
+
+            const answerBox = document.getElementById('cardAnswerBox');
+            const answerText = document.getElementById('cardAnswerText');
+            answerBox.classList.add('hidden');
+            answerText.textContent = dayData.answer;
+
+            const doneBtn = document.getElementById('markDayDoneBtn');
+            const doneLabel = document.getElementById('markDayDoneLabel');
+
+            if (isDone) {
+                doneBtn.className = 'w-full py-4 px-6 rounded-2xl font-bold text-base sm:text-lg shadow-md transition active:scale-[0.99] flex items-center justify-center gap-2 bg-emerald-800 hover:bg-emerald-900 text-[#faf5ea]';
+                doneLabel.textContent = 'Выполнено ✓ (нажмите, чтобы снять отметку)';
+            } else {
+                doneBtn.className = 'w-full py-4 px-6 rounded-2xl font-bold text-base sm:text-lg shadow-lg transition active:scale-[0.99] flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white';
+                doneLabel.textContent = 'Я выполнил! ✨';
+            }
+        }
+
+        function renderDaysGrid() {
+            const grid = document.getElementById('daysGrid');
+            grid.innerHTML = '';
+
+            const milestoneDays = new Set([5, 10, 15, 20, 25]);
+
+            adventDays.forEach(item => {
+                const isDone = completedDays.has(item.day);
+                const isCurrent = currentDay === item.day;
+                const isMilestone = milestoneDays.has(item.day);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `day-tile h-12 sm:h-13 rounded-2xl font-extrabold text-sm sm:text-base flex flex-col items-center justify-center border relative ${
+                    isDone ? 'day-tile-done' : 'bg-white text-[#163729] border-emerald-950/15 hover:bg-amber-50/60'
+                } ${isCurrent ? 'day-tile-active' : ''} ${isMilestone && !isDone ? 'border-amber-500/80' : ''}`;
+
+                btn.innerHTML = `
+                    <span>${item.day}</span>
+                    ${isDone ? '<span class="text-[10px] leading-none text-[#6e4e0a]">✓</span>' : (isMilestone ? '<span class="text-[9px] leading-none text-amber-600">🕯️</span>' : '')}
+                `;
+
+                btn.addEventListener('click', () => {
+                    currentDay = item.day;
+                    playBellChime('open');
+                    renderDayCard();
+                    renderDaysGrid();
+                });
+
+                grid.appendChild(btn);
+            });
+        }
+
+        // ============================================================
+        // 7. СТАТИСТИКА И ОБРАТНЫЙ ОТСЧЁТ ДО 25 ДЕКАБРЯ
+        // ============================================================
+        function updateStats() {
+            const doneCount = completedDays.size;
+            const percent = Math.round((doneCount / 25) * 100);
+
+            document.getElementById('completedDaysCount').textContent = doneCount;
+            document.getElementById('completedDaysPercent').textContent = `${percent}%`;
+            document.getElementById('daysProgressBar').style.width = `${percent}%`;
+            document.getElementById('litCandlesCount').textContent = litCandles.size;
+
+            const now = new Date();
+            const year = now.getFullYear();
+            let christmas = new Date(year, 11, 25);
+            if (now > new Date(year, 11, 25, 23, 59, 59)) {
+                christmas = new Date(year + 1, 11, 25);
+            }
+            const diffDays = Math.ceil((christmas - now) / (1000 * 60 * 60 * 24));
+            const cdEl = document.getElementById('christmasCountdownText');
+
+            if (now.getMonth() === 11 && now.getDate() === 25) {
+                cdEl.textContent = 'Сегодня — Рождество! Свечи сияют';
+            } else if (diffDays > 0) {
+                cdEl.textContent = `До Рождества (25 декабря): ${diffDays} дн.`;
+            }
+        }
+
+        // ============================================================
+        // 8. ОБРАБОТЧИКИ КНОПОК, МОДАЛЬНОЕ ОКНО И УВЕДОМЛЕНИЯ
+        // ============================================================
+        document.getElementById('toggleSoundBtn').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔔' : '🔕';
+            document.getElementById('soundLabel').textContent = soundEnabled ? 'Звук вкл.' : 'Звук выкл.';
+            if (soundEnabled) playBellChime('open');
+        });
+
+        document.getElementById('checkAnswerBtn').addEventListener('click', () => {
+            playBellChime('open');
+            document.getElementById('cardAnswerBox').classList.toggle('hidden');
+        });
+
+        document.getElementById('markDayDoneBtn').addEventListener('click', () => {
+            if (completedDays.has(currentDay)) {
+                completedDays.delete(currentDay);
+                showToast(`Отметка для ${currentDay} декабря снята`, '🌿');
+            } else {
+                completedDays.add(currentDay);
+                playBellChime('done');
+                launchStarBurst();
+                showToast(`${currentDay} декабря отмечено как выполненное`, '✨');
+            }
+            persistState();
+            renderDayCard();
+            renderDaysGrid();
+            updateStats();
+        });
+
+        document.getElementById('prevDayBtn').addEventListener('click', () => {
+            currentDay = currentDay > 1 ? currentDay - 1 : 25;
+            playBellChime('open');
+            renderDayCard();
+            renderDaysGrid();
+        });
+
+        document.getElementById('nextDayBtn').addEventListener('click', () => {
+            currentDay = currentDay < 25 ? currentDay + 1 : 1;
+            playBellChime('open');
+            renderDayCard();
+            renderDaysGrid();
+        });
+
+        document.getElementById('toggleBannerCandleBtn').addEventListener('click', () => {
+            if (litCandles.has(selectedCandleId)) {
+                litCandles.delete(selectedCandleId);
+                showToast('Свеча погашена', '🕯️');
+            } else {
+                litCandles.add(selectedCandleId);
+                playBellChime('open');
+                launchStarBurst();
+                showToast('Свеча зажжена тёплым огнём', '🕯️');
+            }
+            persistState();
+            renderCandles();
+            renderSelectedCandleBanner();
+            updateStats();
+        });
+
+        document.getElementById('lightNextCandleBtn').addEventListener('click', () => {
+            const nextUnlit = adventCandles.find(c => !litCandles.has(c.id));
+            if (nextUnlit) {
+                litCandles.add(nextUnlit.id);
+                selectedCandleId = nextUnlit.id;
+                persistState();
+                playBellChime('done');
+                launchStarBurst();
+                renderCandles();
+                renderSelectedCandleBanner();
+                updateStats();
+                showToast(`Зажжена: «${nextUnlit.name}»`, '🕯️');
+            } else {
+                showToast('Все пять свечей рождественского венка уже зажжены', '✨');
+            }
+        });
+
+        document.getElementById('jumpToCandleDayBtn').addEventListener('click', () => {
+            const candle = adventCandles.find(c => c.id === selectedCandleId);
+            if (candle) {
+                currentDay = candle.linkedDay;
+                playBellChime('open');
+                renderDayCard();
+                renderDaysGrid();
+                document.getElementById('cardTitle').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+
+        // Модальное окно «Для родителей / ведущих»
+        const leadersModal = document.getElementById('leadersModal');
+        document.getElementById('openLeadersBtn').addEventListener('click', () => {
+            leadersModal.classList.remove('hidden');
+            leadersModal.classList.add('flex');
+        });
+        document.getElementById('closeLeadersModalBtn').addEventListener('click', () => {
+            leadersModal.classList.add('hidden');
+            leadersModal.classList.remove('flex');
+        });
+        leadersModal.addEventListener('click', (e) => {
+            if (e.target === leadersModal) {
+                leadersModal.classList.add('hidden');
+                leadersModal.classList.remove('flex');
+            }
+        });
+
+        // Копирование текста приглашения для чата
+        document.getElementById('copyInviteBtn').addEventListener('click', () => {
+            const linkPart = window.location.href.startsWith('http') ? `\nСсылка: ${window.location.href}` : '';
+            const inviteText =
+`🕯️✨ Дорогие друзья и родители!
+Делимся рождественским адвент-календарём «Свет Рождества» на 1–25 декабря для семьи, молодёжи и группы.
+
+Вверху размещены четыре свечи ожидания (Свеча пророчества, Вифлеемская свеча, Свеча ангелов, Свеча пастухов) и центральная Рождественская свеча, а ниже — 25 дней с мини-квестами, стихами из Библии (в Синодальном переводе) и загадками или образными строками для размышления с проверкой ответа. Отмеченные дни и зажжённые свечи сохраняются в памяти вашего браузера.${linkPart}`;
+
+            const tempArea = document.createElement('textarea');
+            tempArea.value = inviteText;
+            tempArea.style.position = 'fixed';
+            tempArea.style.left = '-9999px';
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            try {
+                document.execCommand('copy');
+                playBellChime('done');
+                showToast('Текст приглашения скопирован для чата', '📋');
+            } catch (err) {
+                showToast('Не удалось скопировать текст', '⚠️');
+            }
+            document.body.removeChild(tempArea);
+        });
+
+        // Сброс отметок дней и свечей
+        document.getElementById('resetProgressBtn').addEventListener('click', () => {
+            completedDays.clear();
+            litCandles.clear();
+            persistState();
+            renderCandles();
+            renderSelectedCandleBanner();
+            renderDayCard();
+            renderDaysGrid();
+            updateStats();
+            leadersModal.classList.add('hidden');
+            leadersModal.classList.remove('flex');
+            showToast('Отметки дней и свечей сброшены', '🌿');
+        });
+
+        let toastTimer = null;
+        function showToast(message, icon = '🕯️') {
+            const box = document.getElementById('toastBox');
+            document.getElementById('toastText').textContent = message;
+            document.getElementById('toastIcon').textContent = icon;
+            box.classList.remove('opacity-0', 'translate-y-3');
+            box.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.add('opacity-0', 'translate-y-3');
+                box.classList.remove('opacity-100', 'translate-y-0');
+            }, 2800);
+        }
+
+        // ============================================================
+        // 9. МЯГКИЙ СНЕЖОК (CANVAS)
+        // ============================================================
+        function startGentleSnow() {
+            const canvas = document.getElementById('snowCanvas');
+            const ctx = canvas.getContext('2d');
+            let w = canvas.width = window.innerWidth;
+            let h = canvas.height = window.innerHeight;
+
+            window.addEventListener('resize', () => {
+                w = canvas.width = window.innerWidth;
+                h = canvas.height = window.innerHeight;
+            });
+
+            const flakeCount = Math.min(65, Math.floor(w / 18));
+            const flakes = Array.from({ length: flakeCount }, () => ({
+                x: Math.random() * w,
+                y: Math.random() * h,
+                r: Math.random() * 2.2 + 1,
+                vy: Math.random() * 0.7 + 0.3,
+                vx: Math.random() * 0.35 - 0.175,
+                alpha: Math.random() * 0.45 + 0.2,
+                phase: Math.random() * Math.PI * 2
+            }));
+
+            function renderFrame() {
+                ctx.clearRect(0, 0, w, h);
+                flakes.forEach(f => {
+                    f.phase += 0.012;
+                    f.y += f.vy;
+                    f.x += f.vx + Math.sin(f.phase) * 0.25;
+
+                    if (f.y > h + 6) {
+                        f.y = -6;
+                        f.x = Math.random() * w;
+                    }
+                    if (f.x > w + 6) f.x = -6;
+                    if (f.x < -6) f.x = w + 6;
+
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(250, 245, 234, ${f.alpha})`;
+                    ctx.fill();
+                });
+                requestAnimationFrame(renderFrame);
+            }
+            renderFrame();
+        }
+
+        // ============================================================
+        // 10. ИНИЦИАЛИЗАЦИЯ ПРИЛОЖЕНИЯ
+        // ============================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSavedState();
+            const now = new Date();
+            if (now.getMonth() === 11 && now.getDate() >= 1 && now.getDate() <= 25) {
+                currentDay = now.getDate();
+            }
+            renderCandles();
+            renderSelectedCandleBanner();
+            renderDayCard();
+            renderDaysGrid();
+            updateStats();
+            startGentleSnow();
+        });
+    </script>
+</body>
+</html>
